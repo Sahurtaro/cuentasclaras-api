@@ -206,7 +206,8 @@
   - Cuando se implemente el endpoint real, se reemplaza el cuerpo del controlador por el caso de uso (las rutas no cambian).
   - Nota: esto es scaffolding para el front, se marca aparte de la implementación real.
 - [x] **▶ Mock API para el frontend (completada).** Esqueleto de rutas en `src/interface/routes/` con los paths/métodos del contrato completo (`API.md`) + controladores mock en `src/interface/mocks/` (`*.json` con seeds consistentes). Los 17 endpoints responden; al implementar cada endpoint real solo se reemplaza el cuerpo del controlador (las rutas no cambian).
-- [~] **▶ EN CURSO: Implementar `POST /v1/users` (Registro) real.** Ver la sección "Trabajo de hoy (15 de octubre de 2026)" más abajo para el detalle y los pendientes. Flujo: Express route (ya existe) → middleware `validate(Zod)` → controlador → caso de uso → repositorio Prisma. Hecho: middleware `validate`, validador Zod y puertos. Falta: caso de uso, adaptadores Prisma/bcrypt, controlador y cableado de la ruta.
+- [x] **▶ Caso de uso `createUser.ts` (completado).** Ver sección "Trabajo de hoy (26 de octubre de 2026)".
+- [ ] **▶ EN CURSO: Terminar `POST /v1/users` (Registro) real.** Falta: adaptadores `PrismaUserRepository` y `BcryptPasswordHasher`, controlador real, cableado de la ruta y prueba end-to-end.
 
 ### Flujo de implementación acordado (para `POST /v1/users` como plantilla)
 
@@ -250,18 +251,83 @@ Rama actual: `feat/mock-api`. Cambio de modalidad de la IA: **Modo Tutorial** (v
 
 ### Pendientes / Próxima sesión
 
-- [ ] **Escribir el caso de uso `src/application/use-cases/createUser.ts`** (orquestador). Estilo elegido por decidir: **fábrica** (`createUser(userRepo, hasher) → async (input) => User`) recomendada, o clase. Lógica: `findByEmail` → si existe `AppError(409, 'USER_ALREADY_EXISTS', ...)` → `randomUUID()` → `hasher.hash` → construir `User` → `repo.create` → devolver `User`. No incluye los campos "Confirm" (solo son de validación).
-- [ ] **Implementar el adaptador** `src/infrastructure/db/PrismaUserRepository.ts` (implementa `UserRepository` con Prisma + `bcrypt`/hash).
-- [ ] **Implementar el adaptador** `src/infrastructure/auth/BcryptPasswordHasher.ts` (implementa `PasswordHasher`). Verificar que `bcrypt` esté instalado; si no, `npm i bcrypt` + `@types/bcrypt`.
+- [x] **Escribir el caso de uso `src/application/use-cases/createUser.ts`** (completado el 26/10, ver sección de hoy).
+- [ ] **Implementar el adaptador** `src/infrastructure/db/PrismaUserRepository.ts` (implementa `UserRepository` con Prisma).
+- [~] **▶ EN CURSO: `src/infrastructure/auth/BcryptPasswordHasher.ts`** — `bcrypt@6.0.0` + `@types/bcrypt@6.0.0` instalados y probados; `hash` escrito; **`compare` incompleto → `npm run build` FALLA (TS2416)**. Ver sección "Trabajo de hoy (27 de octubre de 2026)".
 - [ ] **Controlador real** de registro (reemplaza el mock en `src/interface/mocks/controllers/userController.ts`): extrae body, llama al caso de uso, responde `201` + header `Location: /v1/users/{id}` + `{ email, message }`.
 - [ ] **Cablear la ruta** en `authRoutes.ts`: `POST /users` con `validate(createUserSchema, 'Please provide a valid user format')` + controlador real (quitar el mock).
 - [ ] **Instanciar dependencias** (composición): dónde se crean `PrismaUserRepository`, `BcryptPasswordHasher` y el caso de uso (probablemente un módulo de composición o en el controlador).
 - [ ] Probar `POST /v1/users` end-to-end contra la BD del contenedor (crear usuario, verificar `409` con email repetido y `422` con body inválido).
+- [ ] **Decidir:** qué capa traduce el error `P2002` de Prisma (email duplicado por el constraint `@unique`) a `AppError(409, 'USER_ALREADY_EXISTS')` — candidato: el repositorio o un manejo en el caso de uso (condición de carrera del `findByEmail`).
+
+## Trabajo de hoy (26 de octubre de 2026)
+
+### Instrucciones del tutor actualizadas (`README.md`)
+
+- La sección "Guía de Interacción con OpenCode" pasó a **7 reglas**: se reforzó que el desarrollador escribe el código (no la IA), y se agregaron:
+  - **Regla 4:** explicar Clean Architecture y SOLID al introducirlos, ligando decisiones a principios (qué problema resuelve, qué trade-off implica).
+  - **Regla 5:** técnica **"try and verify"** — para conceptos nuevos, el dev intenta con orientación de alto nivel y se verifica/depura después.
+  - **Regla 6:** bitácora de aprendizaje en **`/training.md`** (raíz, no `docs/`): cada lección se registra con fecha, concepto, explicación y dónde aplica.
+- Creado **`training.md`** en la raíz con el formato de entrada, la primera lección y una sección "Pendiente de registrar".
+
+### Lección aplicada con try and verify: `createUser.ts`
+
+- **Completado `src/application/use-cases/createUser.ts`** — fábrica `createUser(userRepository, passwordHasher) → async (input) => Promise<User>`:
+  - `CreateUserInput` = `{ email, password, name }` (sin `id`, sin Confirm).
+  - Pasos: `findByEmail` → si existe `throw AppError(409, 'USER_ALREADY_EXISTS', mensaje exacto de API.md)` → `randomUUID()` → `hasher.hash` → construir `User` → `repo.create(user, passwordHash)` → `return user`.
+  - Sin `passwordHash` en el retorno (va por el 2do parámetro de `create`).
+  - `npm run build` compila sin errores.
+- **Errores encontrados y corregidos durante el verify** (aprendidos en la práctica, quedaron en `training.md`):
+  - `RandomUUID` → `randomUUID` (es el nombre real exportado por `node:crypto`).
+  - `'../../domain/entities/User.js'` → `user.js` (casing: funciona en Windows, **revienta en Linux/Docker/CI**).
+  - `export createUser(...)` sin la palabra `function`.
+  - Import de una ruta inexistente (`../repositories/`) → `../ports/`.
+  - Falta de extensión `.js` en imports relativos (requerido por `module: nodenext`).
+  - `input: User` (mezcla entidad con input) → `CreateUserInput`.
+  - Retorno `Promise<void>` → `Promise<User>` (el controlador necesita `id` para `Location` y `email` para el body).
+- **Lección completa registrada en `training.md`**: teoría de caso de uso orquestador + SRP/DIP/OCP + patrón fábrica + "quién es dueño de qué" (caso de uso = decisión, repositorio = mecanismo, BD = garantía).
+- **Deuda conocida anotada:** condición de carrera en `findByEmail`; el guardián real es el `@unique` de `email` en Prisma (ver pendiente sobre `P2002`).
+
+### Deuda nueva detectada
+
+- ⚠️ **Sin config de ESLint/Prettier:** `eslint` está instalado pero no existe `.eslintrc*` ni `eslint.config.*`, ni Prettier — los detalles de estilo (espaciado, `;`) pasan sin que nada los marque.
 
 ### Deuda / notas
 
 - ⚠️ **`README.md` corrupto:** contiene 21 bytes nulos (contenido UTF-16 mezclado al final). Git lo trata como binario. Arreglar reescribiendo el archivo limpio en UTF-8.
 - El mensaje del `validate` es parametrizable, pero cada ruta debe pasar su mensaje del contrato (`API.md`).
+
+## Trabajo de hoy (27 de octubre de 2026)
+
+Rama actual: **`feat/create-user`** (antes `feat/mock-api`). ⚠️ Hay cambios sin commitear: `PROGRESS.md`, `README.md`, `package.json`, `package-lock.json`, `createUser.ts` (modificados) + `src/infrastructure/` y `training.md` (nuevos).
+
+### Instalación de bcrypt (verificada)
+
+- `npm i bcrypt` → **`bcrypt@6.0.0`** en `dependencies`; `npm i -D @types/bcrypt` → **`@types/bcrypt@6.0.0`** en `devDependencies`.
+- Verificado que bcrypt **no trae tipos propios** (`types: NONE`, sin `index.d.ts`) → `@types/bcrypt` era necesario.
+- **Prueba de fuego:** hash + compare ejecutados con Node → `hash: $2b$10$...`, `compare: true` (el módulo nativo node-gyp compiló bien en Windows).
+- `package.json`: ojo, sigue con **`express@^4.19.2`** (Express 4) — verificar esto cuando se toque el flujo async de rutas.
+
+### Lección (teoría, NO registrada aún en `training.md`): Puertos y Adaptadores + bcrypt
+
+- Hexagonal/puertos-adaptadores: el puerto define **el QUÉ** (adentro, `application/ports/`), el adaptador el **CÓMO** (afuera, `infrastructure/`). El adaptador importa al puerto, **nunca al revés**. El adaptador es **traductor** entre el lenguaje del dominio y el del mundo real (Prisma devuelve campos extra como `password`/timestamps que el dominio no tiene).
+- bcrypt: lento a propósito (~100ms, es la defensa ante fuerza bruta), hash unidireccional, **sal automática integrada en el hash** (por eso dos hashes de la misma contraseña son distintos), `compare` recalcula y compara. Todo async para no bloquear el event loop → **nunca usar `hashSync`/`compareSync`** (congelan Node ~100ms por op).
+- Firma oficial de `@types/bcrypt`: `hash(data: string|Buffer, saltOrRounds: string|number): Promise<string>` y `compare(data, encrypted): Promise<boolean>`. Ejemplo oficial usa `import * as bcrypt from 'bcrypt'`.
+- Decisión de estilo: namespace import (`bcrypt.hash(...)`) para evitar colisión de nombres con los métodos de la clase (`hash`, `compare`).
+
+### Adaptador `BcryptPasswordHasher.ts` — EN CURSO (build roto)
+
+- Archivo creado por el desarrollador en `src/infrastructure/auth/BcryptPasswordHasher.ts`: `implements PasswordHasher`, método `hash` con `await import('bcrypt')` y `saltRounds = 10`.
+- **`npm run build` FALLA** (error único):
+  ```
+  BcryptPasswordHasher.ts(10,11): error TS2416: Property 'compare' ... not assignable to base type
+  Type '() => Promise<void>' is not assignable to type '(plain: string, hash: string) => Promise<boolean>'.
+  ```
+- **Para el próximo paso:**
+  1. Completar `compare(plain: string, hash: string): Promise<boolean>` (firma exacta de la interface — el build ya te la dicta).
+  2. Pendiente de pulir (feedback del tutor aún no aplicado): `await import('bcrypt')` **dentro** del método es un dynamic import por call — mover a import estático arriba del archivo (`import * as bcrypt from 'bcrypt'`); `saltRounds` conviene ser `const` de **módulo** (política de seguridad visible en un solo lugar) en vez de local del método.
+  3. Pregunta de cementado sin responder: ¿por qué `compare` recibe la contraseña en texto plano si "nunca se guarda la contraseña"?
+- Siguiente después de este adaptador: `PrismaUserRepository` + decisión de qué capa traduce `P2002` → `AppError(409)`.
 
 ## Decisiones de arquitectura (para no re-discutir)
 

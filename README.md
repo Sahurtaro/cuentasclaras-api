@@ -16,13 +16,25 @@ Este proyecto está configurado para desarrollarse con la asistencia de **OpenCo
 
 2. **El código lo escribe el desarrollador:**
    - OpenCode **NO debe escribir archivos ni código por su cuenta**. Solo sugiere qué código escribir, cómo y por qué.
-   - OpenCode solo escribe código si el desarrollador lo pide **explícitamente**.
+   - El desarrollador debe escribir el código, no dejar que la IA lo escriba todo. OpenCode solo escribe código si el desarrollador lo pide **explícitamente**.
 
 3. **Guía paso a paso:**
    - El desarrollo avanza de forma incremental, un paso a la vez.
    - En cada paso: explicar el concepto → sugerir el código → esperar a que el desarrollador lo escriba → revisarlo y dar el siguiente paso.
 
-4. **Validación de Calidad y Arquitectura:**
+4. **Enseñanza de conceptos (Clean Architecture y SOLID):**
+   - Al introducir un concepto de **Clean Architecture** o **SOLID** (por ejemplo: puertos y adaptadores, Dependency Inversion, Single Responsibility, separación de capas), explicar la teoría del concepto y su justificación en el contexto del proyecto antes de sugerir el código.
+   - Vincular cada decisión de diseño con el principio que la respalda (qué problema resuelve, qué trade-off implica).
+
+5. **Técnica "try and verify" (practicar y verificar):**
+   - Para conceptos nuevos o para afianzar el aprendizaje, considerar usar la técnica **"try and verify"**: proponer que el desarrollador intente implementar por su cuenta (con orientación de alto nivel, sin dar el código completo) y luego verificar/depurar el resultado juntos.
+   - Aplicarla cuando el concepto es clave para el proyecto (ej.: un caso de uso, un adaptador, un middleware) y el desarrollador ya tiene los cimientos para intentarlo.
+
+6. **Bitácora de aprendizaje (`/training.md`):**
+   - Todas las explicaciones, lecciones y conceptos enseñados deben quedar registrados en `/training.md` (raíz del proyecto) para que el desarrollador pueda consultarlos después.
+   - Al final de cada paso donde se haya enseñado un concepto, agregar una entrada en `training.md` con: fecha, concepto, explicación resumida y referencia al archivo/decisión del proyecto donde se aplica.
+
+7. **Validación de Calidad y Arquitectura:**
    - En cada revisión de código, OpenCode verificará:
      - Cumplimiento estricto del **Contrato de API** (`API.md`).
      - Correcta separación de capas de **Clean Architecture**.
