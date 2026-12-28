@@ -1,6 +1,6 @@
 # Cuentas Claras API — Checkpoint de Desarrollo
 
-> Estado guardado al **23 de septiembre de 2026**. Este archivo documenta el avance para poder retomar el trabajo en otra sesión.
+> Estado guardado al **28 de diciembre de 2026**. Este archivo documenta el avance para poder retomar el trabajo en otra sesión.
 
 ## Fase actual
 
@@ -328,6 +328,25 @@ Rama actual: **`feat/create-user`** (antes `feat/mock-api`). ⚠️ Hay cambios 
   2. Pendiente de pulir (feedback del tutor aún no aplicado): `await import('bcrypt')` **dentro** del método es un dynamic import por call — mover a import estático arriba del archivo (`import * as bcrypt from 'bcrypt'`); `saltRounds` conviene ser `const` de **módulo** (política de seguridad visible en un solo lugar) en vez de local del método.
   3. Pregunta de cementado sin responder: ¿por qué `compare` recibe la contraseña en texto plano si "nunca se guarda la contraseña"?
 - Siguiente después de este adaptador: `PrismaUserRepository` + decisión de qué capa traduce `P2002` → `AppError(409)`.
+
+## Trabajo de hoy (28 de diciembre de 2026)
+
+### Sincronización con GitHub
+
+- **`main`:** actualizado con `git pull --ff-only` de `a8dc6d8` a `ae47fdf` (incluye el merge del PR #1 de `feat/create-user`). Sin commits locales pendientes.
+- **`feat/create-user`:** commit `10e682d` con el formato de `createUser.ts` (quitar línea en blanco sobrante y espaciado en `user:User`). Push a `origin/feat/create-user` (`9bf7e1a..10e682d`). Local y remoto quedan sincronizados.
+- Commit `ea5466a` (`wip`, caso de uso + adaptador bcrypt) ya estaba en el remoto gracias a este push.
+
+### Estado del build
+
+- ⚠️ **`npm run build` sigue fallando:** `BcryptPasswordHasher.ts` tiene `async compare(){}` (stub). Error TS2416: `Promise<void>` no es asignable a `Promise<boolean>`.
+- Pendiente de la sección del 27/10: completar `compare(plain, hash)`, mover `import('bcrypt')` a import estático, `saltRounds` como `const` de módulo y responder la pregunta de por qué `compare` recibe la contraseña en texto plano.
+
+### Próximos pasos
+
+1. Completar `BcryptPasswordHasher.compare` y dejar el build en verde.
+2. Implementar `PrismaUserRepository` y decidir dónde se traduce `P2002` → `AppError(409, 'USER_ALREADY_EXISTS')`.
+3. Controlador real de registro, cableado de `POST /v1/users` en `authRoutes.ts` (quitando el mock) y prueba end-to-end contra la BD del contenedor.
 
 ## Decisiones de arquitectura (para no re-discutir)
 
